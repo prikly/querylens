@@ -6,23 +6,23 @@
 
 ```mermaid
 flowchart LR
-  SQL["SQL Migration / EXPLAIN JSON"] --> API["FastAPI Control Plane"]
+  SQL["SQL Migration / Read-Only Query"] --> API["FastAPI Control Plane"]
   API --> Linter["DDL/DML Lock Safety Linter"]
-  API --> Plan["Recursive Plan Tree Analyzer"]
-  Linter --> Report["Severity Findings (QL001-QL005)"]
-  Plan --> Report2["Bottleneck Diagnostics (QP001-QP003)"]
+  API --> Introspect["pg_catalog Inspector & Safe EXPLAIN Runner"]
+  Introspect --> PG[(PostgreSQL 16)]
+  Introspect --> Plan["Recursive Plan Tree Analyzer"]
 ```
 
-## Implemented (Milestone 1)
+## Implemented (Milestones 1–2)
 
-- **SQL Migration Safety Linter (`src/querylens/linter.py`):** Static rules (`QL001`–`QL005`) catching non-concurrent index builds, destructive DDL (`DROP TABLE`/`TRUNCATE`), unsafe `NOT NULL` additions without defaults, and unbounded `DELETE`/`UPDATE` statements.
-- **Recursive Query Plan Analyzer (`src/querylens/plan_analyzer.py`):** Walks `EXPLAIN (ANALYZE, FORMAT JSON)` trees to detect large sequential scans, high filter-discard ratios, and disk-spilling sorts.
-- **FastAPI Endpoints (`src/querylens/app.py`):** `/health`, `POST /api/v1/lint`, and `POST /api/v1/analyze-plan`.
-- **Automated Verification:** `pytest` unit + API suite and GitHub Actions CI.
+- **SQL Migration Safety Linter (`src/querylens/linter.py`):** Static rules (`QL001`–`QL005`) catching non-concurrent index builds, destructive DDL, unsafe `NOT NULL` additions, and unbounded `DELETE`/`UPDATE`.
+- **Live PostgreSQL Introspection (`src/querylens/introspect.py`):** Queries `pg_catalog` & `pg_stat_user_indexes` for table sizes, scan metrics, unused non-unique indexes, and foreign-key dependency graphs.
+- **Read-Only Safe EXPLAIN Runner (`run_safe_explain`):** Rejects non-`SELECT` or multi-statement queries, executes inside `SET TRANSACTION READ ONLY` with `statement_timeout`, and scores the plan tree.
+- **FastAPI Endpoints (`src/querylens/app.py`):** `/health`, `POST /api/v1/lint`, `POST /api/v1/analyze-plan`, `POST /api/v1/introspect`, and `POST /api/v1/explain`.
+- **Automated Verification:** `pytest` unit + live PostgreSQL 16 integration tests in GitHub Actions CI.
 
 ## Upcoming Milestones
 
-- **M2:** Live PostgreSQL `pg_catalog` & unused index introspection with read-only `EXPLAIN` runner
 - **M3:** Index advisor + CLI (`querylens check`) for GitHub PR workflows
 - **M4:** Interactive React + TypeScript ER diagram & execution-plan heatmap UI
 - **M5:** Seeded demo Postgres workload & Docker Compose stack
