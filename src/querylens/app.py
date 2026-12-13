@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from querylens import __version__
+from querylens.advisor import recommend_indexes
 from querylens.introspect import introspect_schema, run_safe_explain
 from querylens.linter import lint_migration_sql
 from querylens.plan_analyzer import PlanReport, analyze_explain_json
@@ -98,6 +99,27 @@ def analyze_plan(payload: AnalyzePlanRequest) -> dict[str, Any]:
     return _serialize_plan_report(report)
 
 
+@app.post("/api/v1/advise")
+def advise_indexes(payload: AnalyzePlanRequest) -> dict[str, Any]:
+    try:
+        recs = recommend_indexes(payload.explain_json)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return {
+        "count": len(recs),
+        "recommendations": [
+            {
+                "table": r.table,
+                "columns": r.columns,
+                "suggested_ddl": r.suggested_ddl,
+                "reason": r.reason,
+            }
+            for r in recs
+        ],
+    }
+
+
 @app.post("/api/v1/introspect")
 def introspect_database(payload: IntrospectRequest) -> dict[str, Any]:
     try:
@@ -123,3 +145,24 @@ def explain_query(payload: SafeExplainRequest) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     return _serialize_plan_report(report)
+
+
+@app.post("/api/v1/advise")
+def advise_indexes(payload: AnalyzePlanRequest) -> dict[str, Any]:
+    try:
+        recs = recommend_indexes(payload.explain_json)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return {
+        "count": len(recs),
+        "recommendations": [
+            {
+                "table": r.table,
+                "columns": r.columns,
+                "suggested_ddl": r.suggested_ddl,
+                "reason": r.reason,
+            }
+            for r in recs
+        ],
+    }
