@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from querylens import __version__
@@ -15,6 +16,13 @@ app = FastAPI(
     title="QueryLens API",
     version=__version__,
     description="PostgreSQL EXPLAIN plan analyzer, schema inspector, and SQL migration safety linter.",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
