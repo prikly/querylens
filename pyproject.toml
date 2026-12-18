@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "querylens"
-version = "1.0.0"
+version = "1.1.0"
 description = "PostgreSQL query plan analyzer, schema inspector, and SQL migration safety linter"
 readme = "README.md"
 requires-python = ">=3.11"

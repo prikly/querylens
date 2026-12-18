@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from querylens import __version__
 from querylens.advisor import recommend_indexes
+from querylens.diff import diff_plans
 from querylens.introspect import introspect_schema, run_safe_explain
 from querylens.linter import lint_migration_sql
 from querylens.plan_analyzer import PlanReport, analyze_explain_json
@@ -48,6 +49,12 @@ class SafeExplainRequest(BaseModel):
     analyze: bool = False
     timeout_ms: int = Field(default=3000, ge=100, le=30000)
     seq_scan_row_threshold: int = Field(default=1000, ge=1)
+
+
+class DiffPlansRequest(BaseModel):
+    before_explain: list[dict[str, Any]] | dict[str, Any]
+    after_explain: list[dict[str, Any]] | dict[str, Any]
+    regression_threshold_pct: float = Field(default=10.0, ge=0.0)
 
 
 def _serialize_plan_report(report: PlanReport) -> dict[str, Any]:
@@ -109,6 +116,31 @@ def analyze_plan(payload: AnalyzePlanRequest) -> dict[str, Any]:
     return _serialize_plan_report(report)
 
 
+@app.post("/api/v1/diff-plans")
+def diff_query_plans(payload: DiffPlansRequest) -> dict[str, Any]:
+    try:
+        diff = diff_plans(
+            payload.before_explain,
+            payload.after_explain,
+            regression_threshold_pct=payload.regression_threshold_pct,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return {
+        "verdict": diff.verdict,
+        "before_cost": diff.before_cost,
+        "after_cost": diff.after_cost,
+        "cost_delta": diff.cost_delta,
+        "cost_pct_change": diff.cost_pct_change,
+        "before_time_ms": diff.before_time_ms,
+        "after_time_ms": diff.after_time_ms,
+        "time_delta_ms": diff.time_delta_ms,
+        "resolved_issue_codes": diff.resolved_issue_codes,
+        "new_issue_codes": diff.new_issue_codes,
+    }
+
+
 @app.post("/api/v1/advise")
 def advise_indexes(payload: AnalyzePlanRequest) -> dict[str, Any]:
     try:
@@ -155,6 +187,31 @@ def explain_query(payload: SafeExplainRequest) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     return _serialize_plan_report(report)
+
+
+@app.post("/api/v1/diff-plans")
+def diff_query_plans(payload: DiffPlansRequest) -> dict[str, Any]:
+    try:
+        diff = diff_plans(
+            payload.before_explain,
+            payload.after_explain,
+            regression_threshold_pct=payload.regression_threshold_pct,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return {
+        "verdict": diff.verdict,
+        "before_cost": diff.before_cost,
+        "after_cost": diff.after_cost,
+        "cost_delta": diff.cost_delta,
+        "cost_pct_change": diff.cost_pct_change,
+        "before_time_ms": diff.before_time_ms,
+        "after_time_ms": diff.after_time_ms,
+        "time_delta_ms": diff.time_delta_ms,
+        "resolved_issue_codes": diff.resolved_issue_codes,
+        "new_issue_codes": diff.new_issue_codes,
+    }
 
 
 _FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
